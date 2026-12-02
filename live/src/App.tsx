@@ -8,7 +8,7 @@
 // Sessions live in localStorage as opaque tokens; every privileged call is
 // re-checked by the server action, so the client never decides access.
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   api,
@@ -66,6 +66,45 @@ function fmtDate(iso: string): string {
   });
 }
 
+const CATEGORY_ICONS: Record<string, string> = {
+  Games: "🎮",
+  Tools: "🛠️",
+  Health: "❤️",
+  Islamic: "🕌",
+  Education: "📚",
+  Entertainment: "🎬",
+  Productivity: "💼",
+  Social: "💬",
+  Other: "📦",
+};
+
+// Deterministic gradient per app name, used for the no-icon fallback tile.
+const ICON_GRADIENTS = [
+  "linear-gradient(135deg,#059669,#14b8a6)",
+  "linear-gradient(135deg,#0ea5e9,#22d3ee)",
+  "linear-gradient(135deg,#8b5cf6,#ec4899)",
+  "linear-gradient(135deg,#f59e0b,#ef4444)",
+  "linear-gradient(135deg,#6366f1,#0ea5e9)",
+  "linear-gradient(135deg,#db2777,#f59e0b)",
+  "linear-gradient(135deg,#16a34a,#84cc16)",
+  "linear-gradient(135deg,#0891b2,#6366f1)",
+];
+
+function iconGradient(name: string): string {
+  let h = 0;
+  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
+  return ICON_GRADIENTS[h % ICON_GRADIENTS.length];
+}
+
+function SectionTitle({ children }: { children: ReactNode }) {
+  return (
+    <h2 className="flex items-center gap-2.5 font-display text-xl font-semibold text-[var(--text)]">
+      <span aria-hidden className="grad-bar h-6 w-1.5 rounded-full" />
+      {children}
+    </h2>
+  );
+}
+
 function Stars({ value, size = "text-sm" }: { value: number; size?: string }) {
   const full = Math.round(value);
   return (
@@ -93,14 +132,15 @@ function AppIcon({
       <img
         src={app.iconUrl}
         alt={`${app.name} আইকন`}
-        className={`${sizeClass} shrink-0 rounded-2xl object-cover`}
+        className={`${sizeClass} shrink-0 rounded-2xl object-cover shadow-md ring-1 ring-black/10`}
       />
     );
   }
   return (
     <div
       aria-hidden
-      className={`${sizeClass} flex shrink-0 items-center justify-center rounded-2xl bg-[var(--surface-alt)] font-display ${textClass} font-semibold text-[var(--accent)]`}
+      style={{ backgroundImage: iconGradient(app.name) }}
+      className={`${sizeClass} flex shrink-0 items-center justify-center rounded-2xl font-display ${textClass} font-bold text-white shadow-md ring-1 ring-black/10`}
     >
       {app.name.slice(0, 1).toUpperCase()}
     </div>
@@ -117,6 +157,16 @@ function DownloadIcon() {
   );
 }
 
+function DownloadMiniIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="inline-block">
+      <path d="M12 3v12" />
+      <path d="m6 11 6 6 6-6" />
+      <path d="M4 21h16" />
+    </svg>
+  );
+}
+
 function ErrorText({ error }: { error: unknown }) {
   if (!error) return null;
   const msg = error instanceof Error ? error.message : "কিছু একটা সমস্যা হয়েছে";
@@ -124,12 +174,12 @@ function ErrorText({ error }: { error: unknown }) {
 }
 
 const inputCls =
-  "w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-base text-[var(--text)] outline-none focus:border-[var(--accent)]";
+  "w-full rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-base text-[var(--text)] shadow-sm outline-none transition focus:border-[var(--accent)]";
 const labelCls = "mb-1 block text-sm font-medium text-[var(--text)]";
 const primaryBtn =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-5 py-2 font-display text-base font-semibold text-[var(--accent-ink)] disabled:opacity-50";
+  "grad-btn inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 py-2 font-display text-base font-semibold text-white shadow-lg shadow-emerald-600/25 transition duration-200 active:scale-[0.97] disabled:opacity-50";
 const ghostBtn =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2 font-display text-base font-medium text-[var(--text)] disabled:opacity-50";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 py-2 font-display text-base font-medium text-[var(--text)] shadow-sm transition duration-200 active:scale-[0.97] disabled:opacity-50";
 
 // ---------------------------------------------------------------- store
 
@@ -159,61 +209,83 @@ function StoreHome({
 
   return (
     <div>
-      <div className="pt-4">
-        <h1 className="font-display text-4xl font-bold leading-tight text-[var(--text)]">
-          অ্যাপঘর
-          <span className="ml-2 align-middle font-display text-lg font-semibold text-[var(--accent)]">
-            AppGhor
-          </span>
-        </h1>
-        <p className="mt-1 font-display text-lg font-semibold text-[var(--text)]">
-          নিজে বানাও, সবার কাছে পৌঁছে দাও।
-        </p>
-        <p className="mt-2 text-base text-[var(--dim)]">
-          AI দিয়ে বা নিজে হাতে বানানো Android অ্যাপ — যাচাই শেষে এখানে প্রকাশিত হয়।
-        </p>
-        <div className="mt-4 flex gap-2">
-          <label className="sr-only" htmlFor="store-search">
-            অ্যাপ খুঁজুন
-          </label>
-          <input
-            id="store-search"
-            className={inputCls}
-            placeholder="অ্যাপ খুঁজুন… নাম লিখুন"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
+      <div className="grad-hero animate-rise relative mt-4 overflow-hidden rounded-[2rem] px-5 pb-6 pt-6 text-white shadow-xl shadow-emerald-900/25">
+        <div aria-hidden className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-white/10" />
+        <div aria-hidden className="pointer-events-none absolute -bottom-16 -left-8 h-40 w-40 rounded-full bg-teal-300/25 blur-2xl" />
+        <div className="relative">
+          <h1 className="font-display text-4xl font-bold leading-tight">
+            অ্যাপঘর
+            <span className="ml-2 align-middle font-display text-lg font-semibold text-emerald-100">
+              AppGhor
+            </span>
+          </h1>
+          <p className="mt-1 font-display text-lg font-semibold">
+            নিজে বানাও, সবার কাছে পৌঁছে দাও।
+          </p>
+          <p className="mt-2 text-base text-emerald-50/85">
+            AI দিয়ে বা নিজে হাতে বানানো Android অ্যাপ — যাচাই শেষে এখানে প্রকাশিত হয়।
+          </p>
+          <div className="relative mt-5">
+            <label className="sr-only" htmlFor="store-search">
+              অ্যাপ খুঁজুন
+            </label>
+            <span aria-hidden className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#7a8a80]">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-3.8-3.8" />
+              </svg>
+            </span>
+            <input
+              id="store-search"
+              className="w-full rounded-full border-0 bg-white/95 py-3 pl-11 pr-5 text-base text-[#122019] shadow-lg outline-none transition placeholder:text-[#7a8a80] focus:bg-white focus:ring-4 focus:ring-white/30"
+              placeholder="অ্যাপ খুঁজুন… নাম লিখুন"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </div>
         </div>
-        <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="ক্যাটাগরি">
+      </div>
+      <div className="no-scrollbar -mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label="ক্যাটাগরি">
+        <button
+          type="button"
+          onClick={() => setCategory("")}
+          className={`flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 font-display text-sm font-semibold shadow-sm transition duration-200 active:scale-95 ${
+            category === ""
+              ? "grad-btn text-white"
+              : "border border-[var(--border)] bg-[var(--surface)] text-[var(--text)]"
+          }`}
+        >
+          <span aria-hidden>🏠</span> সব
+        </button>
+        {(store.data?.categories ?? []).map((c) => (
           <button
+            key={c}
             type="button"
-            onClick={() => setCategory("")}
-            className={`rounded-full px-4 py-1 font-display text-sm font-medium ${
-              category === ""
-                ? "bg-[var(--accent)] text-[var(--accent-ink)]"
+            onClick={() => setCategory(category === c ? "" : c)}
+            className={`flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 font-display text-sm font-semibold shadow-sm transition duration-200 active:scale-95 ${
+              category === c
+                ? "grad-btn text-white"
                 : "border border-[var(--border)] bg-[var(--surface)] text-[var(--text)]"
             }`}
           >
-            সব
+            <span aria-hidden>{CATEGORY_ICONS[c] ?? "📦"}</span> {c}
           </button>
-          {(store.data?.categories ?? []).map((c) => (
-            <button
-              key={c}
-              type="button"
-              onClick={() => setCategory(category === c ? "" : c)}
-              className={`rounded-full px-4 py-1 font-display text-sm font-medium ${
-                category === c
-                  ? "bg-[var(--accent)] text-[var(--accent-ink)]"
-                  : "border border-[var(--border)] bg-[var(--surface)] text-[var(--text)]"
-              }`}
-            >
-              {c}
-            </button>
-          ))}
-        </div>
+        ))}
       </div>
 
-      {store.isPending && <p className="py-10 text-center text-[var(--dim)]">লোড হচ্ছে…</p>}
+      {store.isPending && (
+        <div className="mt-6 space-y-3" role="status" aria-label="লোড হচ্ছে…">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="shadow-card flex animate-pulse items-center gap-3 rounded-3xl bg-[var(--surface)] p-3.5">
+              <div className="h-14 w-14 shrink-0 rounded-2xl bg-[var(--surface-alt)]" />
+              <div className="flex-1 space-y-2">
+                <div className="h-4 w-1/2 rounded-full bg-[var(--surface-alt)]" />
+                <div className="h-3 w-3/4 rounded-full bg-[var(--surface-alt)]" />
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
       {store.error && (
         <div className="py-10 text-center">
           <ErrorText error={store.error} />
@@ -227,14 +299,20 @@ function StoreHome({
         <div className="py-12 text-center">
           {query || category ? (
             <>
-              <p className="font-display text-lg font-semibold text-[var(--text)]">
+              <div aria-hidden className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[var(--surface-alt)] text-3xl">
+                🔍
+              </div>
+              <p className="mt-3 font-display text-lg font-semibold text-[var(--text)]">
                 এই খোঁজে কোনো অ্যাপ পাওয়া যায়নি
               </p>
               <p className="mt-1 text-sm text-[var(--dim)]">অন্য নাম বা ক্যাটাগরি দিয়ে চেষ্টা করুন।</p>
             </>
           ) : (
             <>
-              <p className="font-display text-lg font-semibold text-[var(--text)]">
+              <div aria-hidden className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[var(--surface-alt)] text-3xl">
+                🚀
+              </div>
+              <p className="mt-3 font-display text-lg font-semibold text-[var(--text)]">
                 এখনো কোনো অ্যাপ প্রকাশিত হয়নি
               </p>
               <p className="mx-auto mt-1 max-w-sm text-sm text-[var(--dim)]">
@@ -253,23 +331,24 @@ function StoreHome({
         <button
           type="button"
           onClick={() => onOpenApp(featured.id)}
-          className="mt-6 block w-full rounded-3xl bg-[var(--accent)] p-5 text-left"
+          className="grad-hero animate-rise relative mt-6 block w-full overflow-hidden rounded-[2rem] p-5 text-left text-white shadow-xl shadow-emerald-900/25 transition duration-200 active:scale-[0.99]"
         >
-          <span className="inline-block rounded-full bg-[var(--gold)] px-3 py-0.5 font-display text-xs font-bold text-[#17251e]">
+          <span aria-hidden className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-white/10" />
+          <span className="relative inline-block rounded-full bg-[var(--gold)] px-3 py-0.5 font-display text-xs font-bold text-[#17251e] shadow">
             ★ Featured
           </span>
-          <span className="mt-3 flex items-center gap-4">
+          <span className="relative mt-3 flex items-center gap-4">
             <AppIcon app={featured} sizeClass="h-16 w-16" textClass="text-3xl" />
             <span>
-              <span className="block font-display text-2xl font-bold text-[var(--accent-ink)]">
+              <span className="block font-display text-2xl font-bold">
                 {featured.name}
               </span>
-              <span className="block text-sm text-[var(--accent-ink)] opacity-80">
+              <span className="block text-sm text-emerald-50/85">
                 {featured.category} • {fmtSize(featured.sizeBytes)} • {fmtNum(featured.downloads)} ডাউনলোড
               </span>
             </span>
           </span>
-          <span className="mt-3 line-clamp-2 block text-sm text-[var(--accent-ink)] opacity-90">
+          <span className="relative mt-3 line-clamp-2 block text-sm text-emerald-50/90">
             {featured.description}
           </span>
         </button>
@@ -277,8 +356,8 @@ function StoreHome({
 
       {store.data && popular.length > 0 && showSections && (
         <section className="mt-8">
-          <h2 className="font-display text-xl font-semibold text-[var(--text)]">জনপ্রিয় অ্যাপ</h2>
-          <div className="mt-3 divide-y divide-[var(--border)] rounded-3xl bg-[var(--surface)] px-4">
+          <SectionTitle>জনপ্রিয় অ্যাপ</SectionTitle>
+          <div className="mt-3 space-y-3">
             {popular.map((app) => (
               <AppRow key={app.id} app={app} onOpen={onOpenApp} />
             ))}
@@ -288,10 +367,8 @@ function StoreHome({
 
       {store.data && apps.length > 0 && (
         <section className="mt-8">
-          <h2 className="font-display text-xl font-semibold text-[var(--text)]">
-            {showSections ? "সব অ্যাপ" : `${fmtNum(apps.length)}টি অ্যাপ`}
-          </h2>
-          <div className="mt-3 divide-y divide-[var(--border)] rounded-3xl bg-[var(--surface)] px-4">
+          <SectionTitle>{showSections ? "সব অ্যাপ" : `${fmtNum(apps.length)}টি অ্যাপ`}</SectionTitle>
+          <div className="mt-3 space-y-3">
             {apps.map((app) => (
               <AppRow key={app.id} app={app} onOpen={onOpenApp} />
             ))}
@@ -315,7 +392,7 @@ function AppRow({ app, onOpen }: { app: AppCard; onOpen: (id: number) => void })
     <button
       type="button"
       onClick={() => onOpen(app.id)}
-      className="flex w-full items-center gap-3 py-3 text-left"
+      className="shadow-card flex w-full items-center gap-3 rounded-3xl bg-[var(--surface)] p-3.5 text-left transition duration-200 hover:shadow-pop active:scale-[0.98]"
     >
       <AppIcon app={app} />
       <span className="min-w-0 flex-1">
@@ -335,7 +412,9 @@ function AppRow({ app, onOpen }: { app: AppCard; onOpen: (id: number) => void })
           ) : (
             <span>এখনো রেটিং নেই</span>
           )}
-          <span>• {fmtNum(app.downloads)} ডাউনলোড</span>
+          <span className="flex items-center gap-1">
+            • <DownloadMiniIcon /> {fmtNum(app.downloads)} ডাউনলোড
+          </span>
         </span>
       </span>
     </button>
@@ -444,7 +523,9 @@ function AppDetail({ appId, onBack }: { appId: number; onBack: () => void }) {
       {detail.error && <ErrorText error={detail.error} />}
       {app && (
         <>
-          <div className="mt-4 flex items-start gap-4">
+          <div className="shadow-card relative mt-4 overflow-hidden rounded-[2rem] bg-[var(--surface)] p-4">
+            <div aria-hidden className="grad-bar absolute inset-x-0 top-0 h-1.5" />
+            <div className="flex items-start gap-4">
             <AppIcon app={app} sizeClass="h-20 w-20" textClass="text-4xl" />
             <div className="min-w-0">
               <h1 className="font-display text-2xl font-bold leading-tight text-[var(--text)]">
@@ -464,15 +545,16 @@ function AppDetail({ appId, onBack }: { appId: number; onBack: () => void }) {
                 )}
               </p>
             </div>
+            </div>
           </div>
 
-          <div className="mt-4 grid grid-cols-3 gap-2 text-center">
+          <div className="mt-5 grid grid-cols-3 gap-2 text-center">
             {[
               ["ভার্সন", app.version],
               ["সাইজ", fmtSize(app.sizeBytes)],
               ["ডাউনলোড", fmtNum(app.downloads)],
             ].map(([k, v]) => (
-              <div key={k} className="rounded-2xl bg-[var(--surface)] px-2 py-3">
+              <div key={k} className="shadow-card rounded-2xl bg-[var(--surface)] px-2 py-3">
                 <p className="font-display text-base font-semibold text-[var(--text)]">{v}</p>
                 <p className="text-xs text-[var(--dim)]">{k}</p>
               </div>
@@ -526,14 +608,14 @@ function AppDetail({ appId, onBack }: { appId: number; onBack: () => void }) {
 
           {detail.data && detail.data.screenshots.length > 0 && (
             <section className="mt-6">
-              <h2 className="font-display text-lg font-semibold text-[var(--text)]">স্ক্রিনশট</h2>
+              <SectionTitle>স্ক্রিনশট</SectionTitle>
               <div className="mt-2 grid grid-cols-3 gap-2">
                 {detail.data.screenshots.map((url, i) => (
                   <img
                     key={i}
                     src={url}
                     alt={`${app.name} স্ক্রিনশট ${i + 1}`}
-                    className="aspect-[9/16] w-full rounded-xl object-cover"
+                    className="aspect-[9/16] w-full rounded-2xl object-cover shadow-md ring-1 ring-[var(--border)]"
                   />
                 ))}
               </div>
@@ -541,7 +623,7 @@ function AppDetail({ appId, onBack }: { appId: number; onBack: () => void }) {
           )}
 
           <section className="mt-6">
-            <h2 className="font-display text-lg font-semibold text-[var(--text)]">অ্যাপ সম্পর্কে</h2>
+            <SectionTitle>অ্যাপ সম্পর্কে</SectionTitle>
             <p className="mt-1 whitespace-pre-line text-base text-[var(--text)]">{app.description}</p>
             <p className="mt-2 text-sm text-[var(--dim)]">
               Package: {app.packageName} • আপডেট: {fmtDate(app.updatedAt)}
@@ -558,7 +640,7 @@ function AppDetail({ appId, onBack }: { appId: number; onBack: () => void }) {
             )}
           </section>
 
-          <section className="mt-6 rounded-3xl bg-[var(--surface)] p-4">
+          <section className="shadow-card mt-6 rounded-3xl bg-[var(--surface)] p-4">
             <h2 className="font-display text-base font-semibold text-[var(--text)]">রেটিং দিন</h2>
             <div className="mt-1 flex gap-1" role="group" aria-label="তারকা রেটিং">
               {[1, 2, 3, 4, 5].map((s) => (
@@ -773,11 +855,12 @@ function DeveloperArea({
       <p className="mt-1 text-base text-[var(--dim)]">
         নিজের বানানো অ্যাপ — AI দিয়ে হোক বা নিজে কোড করে — এখানে আপলোড করুন। মালিকের অনুমোদন পেলেই স্টোরে লাইভ হবে।
       </p>
-      <div className="mt-4 flex gap-2" role="group" aria-label="লগইন বা রেজিস্টার">
+      <div className="shadow-card mt-5 rounded-[2rem] bg-[var(--surface)] p-4 sm:p-5">
+      <div className="flex gap-2" role="group" aria-label="লগইন বা রেজিস্টার">
         <button
           type="button"
           onClick={() => setMode("register")}
-          className={`flex-1 rounded-xl px-4 py-2 font-display font-semibold ${
+          className={`flex-1 rounded-full px-4 py-2 font-display font-semibold transition duration-200 active:scale-[0.98] ${
             mode === "register"
               ? "bg-[var(--accent)] text-[var(--accent-ink)]"
               : "border border-[var(--border)] bg-[var(--surface)] text-[var(--text)]"
@@ -788,7 +871,7 @@ function DeveloperArea({
         <button
           type="button"
           onClick={() => setMode("login")}
-          className={`flex-1 rounded-xl px-4 py-2 font-display font-semibold ${
+          className={`flex-1 rounded-full px-4 py-2 font-display font-semibold transition duration-200 active:scale-[0.98] ${
             mode === "login"
               ? "bg-[var(--accent)] text-[var(--accent-ink)]"
               : "border border-[var(--border)] bg-[var(--surface)] text-[var(--text)]"
@@ -881,6 +964,7 @@ function DeveloperArea({
           {mode === "register" ? "অ্যাকাউন্ট খুলুন" : "লগইন করুন"}
         </button>
       </form>
+      </div>
     </div>
   );
 }
@@ -928,7 +1012,7 @@ function UploadForm({ token }: { token: string }) {
   });
 
   return (
-    <section className="mt-5 rounded-3xl bg-[var(--surface)] p-4">
+    <section className="shadow-card mt-5 rounded-3xl bg-[var(--surface)] p-4">
       <h2 className="font-display text-lg font-semibold text-[var(--text)]">নতুন অ্যাপ আপলোড</h2>
       {done && (
         <p className="mt-2 rounded-xl bg-[var(--surface-alt)] px-3 py-2 text-sm text-[var(--text)]">
@@ -1044,7 +1128,7 @@ function MyAppCard({ app, token }: { app: MyApp; token: string }) {
         : "bg-[var(--surface-alt)] text-[var(--text)]";
 
   return (
-    <div className="rounded-3xl bg-[var(--surface)] p-4">
+    <div className="shadow-card rounded-3xl bg-[var(--surface)] p-4">
       <div className="flex items-center gap-3">
         <AppIcon app={app} sizeClass="h-12 w-12" textClass="text-xl" />
         <div className="min-w-0 flex-1">
@@ -1185,7 +1269,7 @@ function AdminArea({
             ["অপেক্ষমাণ", fmtNum(d.counts.pending)],
             ["মোট ডাউনলোড", fmtNum(d.counts.totalDownloads)],
           ].map(([k, v]) => (
-            <div key={k} className="rounded-2xl bg-[var(--surface)] px-1 py-3">
+            <div key={k} className="shadow-card rounded-2xl bg-[var(--surface)] px-1 py-3">
               <p className="font-display text-lg font-bold text-[var(--text)]">{v}</p>
               <p className="text-xs text-[var(--dim)]">{k}</p>
             </div>
@@ -1250,8 +1334,9 @@ function AdminArea({
           ? "স্টোরের মালিকের এলাকা — আপনার passcode দিয়ে ঢুকুন।"
           : "প্রথমবারের মতো আপনার Admin passcode তৈরি করুন। এটা দিয়েই পরে লগইন করবেন — ভালো করে মনে রাখুন।"}
       </p>
+      <div className="shadow-card mt-5 rounded-[2rem] bg-[var(--surface)] p-4 sm:p-5">
       <form
-        className="mt-4 space-y-3"
+        className="space-y-3"
         onSubmit={(e: FormEvent) => {
           e.preventDefault();
           setAuthError("");
@@ -1308,6 +1393,7 @@ function AdminArea({
           {passcodeSet ? "লগইন করুন" : "Passcode তৈরি করে ঢুকুন"}
         </button>
       </form>
+      </div>
     </div>
   );
 }
@@ -1334,7 +1420,7 @@ function PendingCard({ app, token }: { app: AdminApp; token: string }) {
   const [error, setError] = useState("");
 
   return (
-    <div className="rounded-3xl bg-[var(--surface)] p-4">
+    <div className="shadow-card rounded-3xl bg-[var(--surface)] p-4">
       <div className="flex items-center gap-3">
         <AppIcon app={app} sizeClass="h-12 w-12" textClass="text-xl" />
         <div className="min-w-0 flex-1">
@@ -1412,7 +1498,7 @@ function AdminAppCard({ app, token }: { app: AdminApp; token: string }) {
         : "bg-[var(--surface-alt)] text-[var(--text)]";
 
   return (
-    <div className="rounded-3xl bg-[var(--surface)] p-4">
+    <div className="shadow-card rounded-3xl bg-[var(--surface)] p-4">
       <div className="flex items-center gap-3">
         <AppIcon app={app} sizeClass="h-12 w-12" textClass="text-xl" />
         <div className="min-w-0 flex-1">
@@ -1483,7 +1569,7 @@ function ReportCard({ report, token }: { report: Report; token: string }) {
   });
 
   return (
-    <div className="rounded-3xl bg-[var(--surface)] p-4">
+    <div className="shadow-card rounded-3xl bg-[var(--surface)] p-4">
       <p className="font-display text-base font-semibold text-[var(--text)]">{report.appName}</p>
       <p className="mt-1 text-sm text-[var(--text)]">{report.reason}</p>
       <p className="mt-1 text-xs text-[var(--dim)]">{fmtDate(report.createdAt)}</p>
@@ -1521,7 +1607,7 @@ function ChangePasscode({ token }: { token: string }) {
   });
 
   return (
-    <section className="mt-8 rounded-3xl bg-[var(--surface)] p-4">
+    <section className="shadow-card mt-8 rounded-3xl bg-[var(--surface)] p-4">
       <h2 className="font-display text-lg font-semibold text-[var(--text)]">Passcode বদলান</h2>
       <form
         className="mt-3 space-y-3"
@@ -1579,26 +1665,43 @@ export function App() {
     else setView({ name: "admin" });
   };
 
-  const navBtn = (name: "store" | "developer" | "admin", label: string) => (
+  const navBtn = (name: "store" | "developer" | "admin", label: string, icon: ReactNode) => (
     <button
       type="button"
       onClick={() => goTab(name)}
       aria-current={tab === name ? "page" : undefined}
-      className={`flex flex-1 flex-col items-center gap-0.5 py-2 font-display text-sm font-semibold ${
-        tab === name ? "text-[var(--accent)]" : "text-[var(--dim)]"
-      }`}
+      className="flex flex-1 items-center justify-center py-2"
     >
       <span
-        className={`h-1 w-8 rounded-full ${tab === name ? "bg-[var(--accent)]" : "bg-transparent"}`}
-        aria-hidden
-      />
-      {label}
+        className={`flex items-center gap-1.5 rounded-full px-4 py-1.5 font-display text-sm font-semibold transition duration-200 ${
+          tab === name
+            ? "grad-btn text-white shadow-md shadow-emerald-600/25"
+            : "text-[var(--dim)]"
+        }`}
+      >
+        {icon}
+        {label}
+      </span>
     </button>
   );
 
   return (
     <div className="min-h-screen bg-[var(--bg)]">
       <SafeAreaTopScrim backgroundColor="var(--bg)" />
+      <header
+        className="sticky top-0 z-40 border-b border-[var(--border)] backdrop-blur-xl"
+        style={{ backgroundColor: "var(--nav-bg)" }}
+      >
+        <div className="mx-auto flex w-full max-w-2xl items-center gap-2.5 px-4 py-2.5">
+          <span aria-hidden className="grad-hero flex h-9 w-9 items-center justify-center rounded-xl font-display text-lg font-bold text-white shadow-md">
+            ঘ
+          </span>
+          <span className="font-display text-lg font-bold leading-none text-[var(--text)]">
+            অ্যাপঘর
+            <span className="ml-1.5 text-sm font-semibold text-[var(--dim)]">AppGhor</span>
+          </span>
+        </div>
+      </header>
       <main className="mx-auto w-full max-w-2xl px-4 pb-24">
         {view.name === "store" && (
           <StoreHome
@@ -1622,13 +1725,28 @@ export function App() {
       </main>
       <nav
         aria-label="প্রধান মেনু"
-        className="fixed inset-x-0 bottom-0 border-t border-[var(--border)] bg-[var(--surface)]"
-        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border)] backdrop-blur-xl"
+        style={{ paddingBottom: "env(safe-area-inset-bottom)", backgroundColor: "var(--nav-bg)" }}
       >
         <div className="mx-auto flex max-w-2xl px-2">
-          {navBtn("store", "স্টোর")}
-          {navBtn("developer", "ডেভেলপার")}
-          {navBtn("admin", "অ্যাডমিন")}
+          {navBtn("store", "স্টোর", (
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M6 8h12l-1.2 12.2a1 1 0 0 1-1 .8H8.2a1 1 0 0 1-1-.8L6 8Z" />
+              <path d="M9 10V6a3 3 0 0 1 6 0v4" />
+            </svg>
+          ))}
+          {navBtn("developer", "ডেভেলপার", (
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="m8 8-4.5 4L8 16" />
+              <path d="m16 8 4.5 4L16 16" />
+            </svg>
+          ))}
+          {navBtn("admin", "অ্যাডমিন", (
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M12 3l7 2.8v5.4c0 4.6-3 7.7-7 9.3-4-1.6-7-4.7-7-9.3V5.8L12 3Z" />
+              <path d="m9.2 11.8 2 2 3.6-3.8" />
+            </svg>
+          ))}
         </div>
       </nav>
     </div>

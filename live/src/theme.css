@@ -25,17 +25,22 @@
 
 :root {
   color-scheme: light dark;
-  --bg: #faf7f0;
+  --bg: #eef5ef;
   --surface: #ffffff;
-  --surface-alt: #eff4ec;
-  --text: #17251e;
-  --dim: #5d6f64;
-  --border: #dde5d8;
-  --accent: #0b6b4a;
+  --surface-alt: #e4efe5;
+  --text: #122019;
+  --dim: #5b6f63;
+  --border: #d8e5d9;
+  --accent: #0a7a4b;
   --accent-ink: #ffffff;
   --gold: #e8a020;
   --danger: #b3261e;
   --radius: 14px;
+  --grad-btn: linear-gradient(135deg, #059669 0%, #0d9488 100%);
+  --grad-hero: linear-gradient(135deg, #064e3b 0%, #059669 55%, #14b8a6 100%);
+  --nav-bg: rgba(255, 255, 255, 0.85);
+  --shadow-card: 0 1px 2px rgba(13, 42, 28, 0.05), 0 10px 30px -14px rgba(13, 42, 28, 0.22);
+  --shadow-pop: 0 2px 4px rgba(13, 42, 28, 0.06), 0 18px 38px -14px rgba(13, 42, 28, 0.32);
   --space-surface: var(--surface);
   --space-surface-alt: var(--surface-alt);
   --space-muted: var(--dim);
@@ -45,16 +50,21 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #101613;
-    --surface: #1a211c;
-    --surface-alt: #232d26;
-    --text: #eef3ee;
-    --dim: #9db3a5;
-    --border: #2e3a31;
-    --accent: #2fbf8f;
-    --accent-ink: #0c1a13;
+    --bg: #090e0c;
+    --surface: #141c17;
+    --surface-alt: #1e2a22;
+    --text: #edf5ef;
+    --dim: #94ab9c;
+    --border: #27362c;
+    --accent: #34d399;
+    --accent-ink: #06231a;
     --gold: #f0b13e;
     --danger: #f28b82;
+    --grad-btn: linear-gradient(135deg, #059669 0%, #14b8a6 100%);
+    --grad-hero: linear-gradient(135deg, #022c22 0%, #065f46 50%, #0d9488 100%);
+    --nav-bg: rgba(9, 14, 12, 0.85);
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 32px -14px rgba(0, 0, 0, 0.65);
+    --shadow-pop: 0 2px 6px rgba(0, 0, 0, 0.45), 0 20px 42px -14px rgba(0, 0, 0, 0.78);
   }
 }
 
@@ -64,3 +74,20 @@
     min-height: 2.25rem;
   }
 }
+
+/* Gradient + elevation helpers, theme-aware through the variables above. */
+.grad-btn { background-image: var(--grad-btn); }
+.grad-hero { background-image: var(--grad-hero); }
+.grad-bar { background-image: var(--grad-btn); }
+.shadow-card { box-shadow: var(--shadow-card); }
+.shadow-pop { box-shadow: var(--shadow-pop); }
+
+/* Horizontally scrolling chip rows without a visible scrollbar. */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.animate-rise { animation: rise 0.4s ease both; }
