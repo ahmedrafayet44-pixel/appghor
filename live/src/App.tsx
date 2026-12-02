@@ -1366,18 +1366,19 @@ export function App() {
             অ্যাপঘর
             <span className="ml-1.5 text-sm font-semibold text-[var(--dim)]">AppGhor</span>
           </span>
-          <button
-            type="button"
-            onClick={() => setView({ name: "developer" })}
-            aria-current={view.name === "developer" ? "page" : undefined}
-            className="ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 font-display text-xs font-semibold text-[var(--text)] shadow-sm transition duration-200 active:scale-95"
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-              <path d="m8 8-4.5 4L8 16" />
-              <path d="m16 8 4.5 4L16 16" />
-            </svg>
-            Are you a developer?
-          </button>
+          {view.name !== "developer" && (
+            <button
+              type="button"
+              onClick={() => setView({ name: "developer" })}
+              className="ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 font-display text-xs font-semibold text-[var(--text)] shadow-sm transition duration-200 active:scale-95"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="m8 8-4.5 4L8 16" />
+                <path d="m16 8 4.5 4L16 16" />
+              </svg>
+              Are you a developer?
+            </button>
+          )}
         </div>
       </header>
       <main className="mx-auto w-full max-w-2xl px-4 pb-24">
