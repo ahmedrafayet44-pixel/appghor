@@ -16,8 +16,8 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
-import { ApiError, handleActions, type ActionMap } from "./_lib/http";
-import { hashPassword, verifyPassword } from "./_lib/auth";
+import { ApiError, handleActions, type ActionMap } from "./_lib/http.js";
+import { hashPassword, verifyPassword } from "./_lib/auth.js";
 import {
   CATEGORIES,
   MAX_APK_BYTES,
@@ -31,8 +31,8 @@ import {
   requireDeveloper,
   statObject,
   type DeveloperRow,
-} from "./_lib/core";
-import { APKS_BUCKET, IMAGES_BUCKET, publicUrl, sb } from "./_lib/supabase";
+} from "./_lib/core.js";
+import { APKS_BUCKET, IMAGES_BUCKET, publicUrl, sb } from "./_lib/supabase.js";
 
 function parse<S extends z.ZodTypeAny>(schema: S, args: unknown): z.infer<S> {
   const result = schema.safeParse(args);

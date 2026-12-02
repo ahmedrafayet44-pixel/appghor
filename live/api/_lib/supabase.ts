@@ -6,7 +6,7 @@
 // no public policies (see supabase/schema.sql).
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { ApiError } from "./http";
+import { ApiError } from "./http.js";
 
 export const APKS_BUCKET = "apks";
 export const IMAGES_BUCKET = "images";

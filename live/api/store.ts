@@ -4,15 +4,15 @@
 
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { z } from "zod";
-import { ApiError, handleActions, type ActionMap } from "./_lib/http";
+import { ApiError, handleActions, type ActionMap } from "./_lib/http.js";
 import {
   CATEGORIES,
   developerNames,
   getApprovedAppRow,
   toCard,
   type AppRow,
-} from "./_lib/core";
-import { IMAGES_BUCKET, publicUrl, sb } from "./_lib/supabase";
+} from "./_lib/core.js";
+import { IMAGES_BUCKET, publicUrl, sb } from "./_lib/supabase.js";
 
 function parse<S extends z.ZodTypeAny>(schema: S, args: unknown): z.infer<S> {
   const result = schema.safeParse(args);

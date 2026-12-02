@@ -7,9 +7,9 @@
 //   - Admin: a passcode the owner creates on first use (hashed in settings).
 // Nothing reaches the storefront until the admin approves it.
 
-import { ApiError } from "./http";
-import { randomToken } from "./auth";
-import { APKS_BUCKET, IMAGES_BUCKET, publicUrl, sb } from "./supabase";
+import { ApiError } from "./http.js";
+import { randomToken } from "./auth.js";
+import { APKS_BUCKET, IMAGES_BUCKET, publicUrl, sb } from "./supabase.js";
 
 export const CATEGORIES = [
   "Games",
