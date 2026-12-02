@@ -1,9 +1,11 @@
-// App Store — public storefront, developer area, and admin panel.
+// App Store — public storefront and developer area.
 //
-// One screen, three areas switched by the bottom bar:
+// One screen, two areas switched by the bottom bar:
 //   স্টোর (store)     — anyone browses, searches, downloads, rates, reports
 //   ডেভেলপার (dev)    — register/login, upload apps, track status, new versions
-//   অ্যাডমিন (admin)  — owner-only passcode area: approval queue, reports
+//
+// The owner-only admin panel lives in a separate app; the passcode-protected
+// admin API stays on the server, unreachable from this public UI.
 //
 // Sessions live in localStorage as opaque tokens; every privileged call is
 // re-checked by the server action, so the client never decides access.
@@ -12,13 +14,9 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   api,
-  type AdminApp,
   type AppCard,
   type MyApp,
-  type ReportItem,
 } from "./api";
-
-type Report = ReportItem;
 
 // Live (Vercel) build: the space runtime's SafeAreaTopScrim is replaced by a
 // plain spacer painted with the page background colour.
@@ -35,11 +33,9 @@ type View =
   | { name: "store" }
   | { name: "app"; id: number }
   | { name: "developer" }
-  | { name: "admin" }
   | { name: "rules" };
 
 const DEV_TOKEN_KEY = "appstore.devToken";
-const ADMIN_TOKEN_KEY = "appstore.adminToken";
 
 const STATUS_LABEL: Record<string, string> = {
   pending: "অপেক্ষমাণ",
@@ -1195,446 +1191,6 @@ function MyAppCard({ app, token }: { app: MyApp; token: string }) {
   );
 }
 
-// ---------------------------------------------------------------- admin
-
-function AdminArea({
-  token,
-  setToken,
-}: {
-  token: string | null;
-  setToken: (t: string | null) => void;
-}) {
-  const queryClient = useQueryClient();
-  const [passcode, setPasscode] = useState("");
-  const [confirm, setConfirm] = useState("");
-  const [authError, setAuthError] = useState("");
-
-  const state = useQuery({
-    queryKey: ["adminState"],
-    queryFn: () => api.getAdminState({}),
-  });
-
-  const panel = useQuery({
-    queryKey: ["adminPanel", token],
-    queryFn: () => api.getAdminPanel({ token: token ?? "" }),
-    enabled: !!token,
-  });
-
-  useEffect(() => {
-    if (token && panel.error) setToken(null);
-  }, [token, panel.error, setToken]);
-
-  const setup = useMutation({
-    mutationFn: () => api.setupAdmin({ passcode }),
-    onSuccess: (data) => {
-      setToken(data.token);
-      setAuthError("");
-      queryClient.invalidateQueries({ queryKey: ["adminState"] });
-    },
-    onError: (e) => setAuthError(e instanceof Error ? e.message : "হয়নি, আবার চেষ্টা করুন"),
-  });
-
-  const login = useMutation({
-    mutationFn: () => api.loginAdmin({ passcode }),
-    onSuccess: (data) => {
-      setToken(data.token);
-      setAuthError("");
-    },
-    onError: (e) => setAuthError(e instanceof Error ? e.message : "লগইন হয়নি"),
-  });
-
-  const logout = useMutation({
-    mutationFn: () => api.logout({ token: token ?? "" }),
-    onSettled: () => {
-      setToken(null);
-      queryClient.removeQueries({ queryKey: ["adminPanel"] });
-    },
-  });
-
-  if (token && panel.data) {
-    const d = panel.data;
-    return (
-      <div className="pt-4">
-        <div className="flex items-start justify-between gap-3">
-          <h1 className="font-display text-2xl font-bold text-[var(--text)]">অ্যাডমিন প্যানেল</h1>
-          <button type="button" className={ghostBtn} onClick={() => logout.mutate()}>
-            লগআউট
-          </button>
-        </div>
-
-        <div className="mt-4 grid grid-cols-4 gap-2 text-center">
-          {[
-            ["Developer", fmtNum(d.counts.developers)],
-            ["লাইভ অ্যাপ", fmtNum(d.counts.approved)],
-            ["অপেক্ষমাণ", fmtNum(d.counts.pending)],
-            ["মোট ডাউনলোড", fmtNum(d.counts.totalDownloads)],
-          ].map(([k, v]) => (
-            <div key={k} className="shadow-card rounded-2xl bg-[var(--surface)] px-1 py-3">
-              <p className="font-display text-lg font-bold text-[var(--text)]">{v}</p>
-              <p className="text-xs text-[var(--dim)]">{k}</p>
-            </div>
-          ))}
-        </div>
-
-        <h2 className="mt-7 font-display text-xl font-semibold text-[var(--text)]">
-          অনুমোদনের অপেক্ষায় ({fmtNum(d.pending.length)})
-        </h2>
-        {d.pending.length === 0 ? (
-          <p className="mt-2 text-sm text-[var(--dim)]">নতুন কোনো অ্যাপ অপেক্ষায় নেই।</p>
-        ) : (
-          <div className="mt-3 space-y-3">
-            {d.pending.map((app) => (
-              <PendingCard key={app.id} app={app} token={token} />
-            ))}
-          </div>
-        )}
-
-        <h2 className="mt-8 font-display text-xl font-semibold text-[var(--text)]">
-          রিপোর্ট ({fmtNum(d.reports.length)})
-        </h2>
-        {d.reports.length === 0 ? (
-          <p className="mt-2 text-sm text-[var(--dim)]">খোলা কোনো রিপোর্ট নেই।</p>
-        ) : (
-          <div className="mt-3 space-y-3">
-            {d.reports.map((r) => (
-              <ReportCard key={r.id} report={r} token={token} />
-            ))}
-          </div>
-        )}
-
-        <h2 className="mt-8 font-display text-xl font-semibold text-[var(--text)]">
-          সব অ্যাপ ({fmtNum(d.allApps.length)})
-        </h2>
-        {d.allApps.length === 0 ? (
-          <p className="mt-2 text-sm text-[var(--dim)]">এখনো কোনো অ্যাপ জমা পড়েনি।</p>
-        ) : (
-          <div className="mt-3 space-y-3">
-            {d.allApps.map((app) => (
-              <AdminAppCard key={app.id} app={app} token={token} />
-            ))}
-          </div>
-        )}
-
-        <ChangePasscode token={token} />
-      </div>
-    );
-  }
-
-  if (token && panel.isPending) {
-    return <p className="py-10 text-center text-[var(--dim)]">লোড হচ্ছে…</p>;
-  }
-
-  const passcodeSet = state.data?.passcodeSet ?? false;
-
-  return (
-    <div className="pt-4">
-      <h1 className="font-display text-2xl font-bold text-[var(--text)]">অ্যাডমিন</h1>
-      <p className="mt-1 text-base text-[var(--dim)]">
-        {passcodeSet
-          ? "স্টোরের মালিকের এলাকা — আপনার passcode দিয়ে ঢুকুন।"
-          : "প্রথমবারের মতো আপনার Admin passcode তৈরি করুন। এটা দিয়েই পরে লগইন করবেন — ভালো করে মনে রাখুন।"}
-      </p>
-      <div className="shadow-card mt-5 rounded-[2rem] bg-[var(--surface)] p-4 sm:p-5">
-      <form
-        className="space-y-3"
-        onSubmit={(e: FormEvent) => {
-          e.preventDefault();
-          setAuthError("");
-          if (!passcodeSet) {
-            if (passcode.length < 6) return setAuthError("Passcode কমপক্ষে ৬ অক্ষরের হতে হবে");
-            if (passcode !== confirm) return setAuthError("দুইবারের passcode মেলেনি");
-            setup.mutate();
-          } else {
-            login.mutate();
-          }
-        }}
-      >
-        <div>
-          <label className={labelCls} htmlFor="admin-passcode">
-            Admin passcode
-          </label>
-          {passcodeSet ? (
-            <input
-              id="admin-passcode"
-              type="password"
-              className={inputCls}
-              value={passcode}
-              onChange={(e) => setPasscode(e.target.value)}
-              autoComplete="current-password"
-            />
-          ) : (
-            <input
-              id="admin-passcode"
-              type="password"
-              className={inputCls}
-              value={passcode}
-              onChange={(e) => setPasscode(e.target.value)}
-              autoComplete="new-password"
-            />
-          )}
-        </div>
-        {!passcodeSet && (
-          <div>
-            <label className={labelCls} htmlFor="admin-passcode-confirm">
-              আবার লিখুন
-            </label>
-            <input
-              id="admin-passcode-confirm"
-              type="password"
-              className={inputCls}
-              value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
-              autoComplete="new-password"
-            />
-          </div>
-        )}
-        {authError && <p className="text-sm text-[var(--danger)]">{authError}</p>}
-        <button type="submit" className={`${primaryBtn} w-full`} disabled={setup.isPending || login.isPending}>
-          {passcodeSet ? "লগইন করুন" : "Passcode তৈরি করে ঢুকুন"}
-        </button>
-      </form>
-      </div>
-    </div>
-  );
-}
-
-function useReview(token: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (args: {
-      appId: number;
-      decision: "approve" | "reject" | "feature" | "unfeature" | "hide" | "restore" | "delete";
-      reason?: string;
-    }) => api.reviewApp({ token, appId: args.appId, decision: args.decision, reason: args.reason ?? "" }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["adminPanel"] });
-      queryClient.invalidateQueries({ queryKey: ["storeApps"] });
-    },
-  });
-}
-
-function PendingCard({ app, token }: { app: AdminApp; token: string }) {
-  const review = useReview(token);
-  const [reason, setReason] = useState("");
-  const [rejecting, setRejecting] = useState(false);
-  const [error, setError] = useState("");
-
-  return (
-    <div className="shadow-card rounded-3xl bg-[var(--surface)] p-4">
-      <div className="flex items-center gap-3">
-        <AppIcon app={app} sizeClass="h-12 w-12" textClass="text-xl" />
-        <div className="min-w-0 flex-1">
-          <p className="truncate font-display text-lg font-semibold text-[var(--text)]">
-            {app.name} <span className="text-sm font-normal text-[var(--dim)]">v{app.version}</span>
-          </p>
-          <p className="text-sm text-[var(--dim)]">
-            {app.developerName} • {app.category} • {fmtSize(app.sizeBytes)} • {fmtDate(app.createdAt)}
-          </p>
-          <p className="text-sm text-[var(--dim)]">{app.packageName}</p>
-        </div>
-      </div>
-      <p className="mt-2 line-clamp-3 text-sm text-[var(--text)]">{app.description}</p>
-      {rejecting ? (
-        <form
-          className="mt-3"
-          onSubmit={(e: FormEvent) => {
-            e.preventDefault();
-            setError("");
-            if (reason.trim().length < 3) return setError("বাতিলের কারণ লিখুন");
-            review.mutate(
-              { appId: app.id, decision: "reject", reason: reason.trim() },
-              { onError: (err) => setError(err instanceof Error ? err.message : "হয়নি") },
-            );
-          }}
-        >
-          <label className={labelCls} htmlFor={`reject-${app.id}`}>
-            বাতিলের কারণ (Developer দেখতে পাবেন)
-          </label>
-          <input
-            id={`reject-${app.id}`}
-            className={inputCls}
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            placeholder="যেমন: অ্যাপটি খুললেই বন্ধ হয়ে যায়"
-          />
-          {error && <p className="mt-1 text-sm text-[var(--danger)]">{error}</p>}
-          <div className="mt-2 flex gap-2">
-            <button type="submit" className="inline-flex min-h-11 items-center rounded-xl bg-[var(--danger)] px-4 py-2 font-display font-semibold text-white disabled:opacity-50" disabled={review.isPending}>
-              বাতিল নিশ্চিত করুন
-            </button>
-            <button type="button" className={ghostBtn} onClick={() => setRejecting(false)}>
-              ফিরে যান
-            </button>
-          </div>
-        </form>
-      ) : (
-        <div className="mt-3 flex gap-2">
-          <button
-            type="button"
-            className={primaryBtn}
-            disabled={review.isPending}
-            onClick={() => review.mutate({ appId: app.id, decision: "approve" })}
-          >
-            ✓ অনুমোদন দিন
-          </button>
-          <button type="button" className={ghostBtn} onClick={() => setRejecting(true)}>
-            বাতিল করুন
-          </button>
-        </div>
-      )}
-      <ErrorText error={review.error} />
-    </div>
-  );
-}
-
-function AdminAppCard({ app, token }: { app: AdminApp; token: string }) {
-  const review = useReview(token);
-  const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const badge =
-    app.status === "approved"
-      ? "bg-[var(--accent)] text-[var(--accent-ink)]"
-      : app.status === "rejected"
-        ? "bg-[var(--danger)] text-white"
-        : "bg-[var(--surface-alt)] text-[var(--text)]";
-
-  return (
-    <div className="shadow-card rounded-3xl bg-[var(--surface)] p-4">
-      <div className="flex items-center gap-3">
-        <AppIcon app={app} sizeClass="h-12 w-12" textClass="text-xl" />
-        <div className="min-w-0 flex-1">
-          <p className="truncate font-display text-lg font-semibold text-[var(--text)]">
-            {app.name}
-            {app.featured && <span className="ml-1 text-[var(--gold)]">★</span>}
-          </p>
-          <p className="text-sm text-[var(--dim)]">
-            {app.developerName} • v{app.version} • {fmtNum(app.downloads)} ডাউনলোড
-          </p>
-        </div>
-        <span className={`rounded-full px-3 py-1 font-display text-xs font-semibold ${badge}`}>
-          {STATUS_LABEL[app.status] ?? app.status}
-        </span>
-      </div>
-      <div className="mt-3 flex flex-wrap gap-2">
-        {app.status === "approved" &&
-          (app.featured ? (
-            <button type="button" className={ghostBtn} disabled={review.isPending} onClick={() => review.mutate({ appId: app.id, decision: "unfeature" })}>
-              Featured সরান
-            </button>
-          ) : (
-            <button type="button" className={ghostBtn} disabled={review.isPending} onClick={() => review.mutate({ appId: app.id, decision: "feature" })}>
-              ★ Featured করুন
-            </button>
-          ))}
-        {app.status === "approved" && (
-          <button type="button" className={ghostBtn} disabled={review.isPending} onClick={() => review.mutate({ appId: app.id, decision: "hide" })}>
-            লুকান
-          </button>
-        )}
-        {app.status === "hidden" && (
-          <button type="button" className={ghostBtn} disabled={review.isPending} onClick={() => review.mutate({ appId: app.id, decision: "restore" })}>
-            আবার লাইভ করুন
-          </button>
-        )}
-        {confirmingDelete ? (
-          <>
-            <button
-              type="button"
-              className="inline-flex min-h-11 items-center rounded-xl bg-[var(--danger)] px-4 py-2 font-display font-semibold text-white disabled:opacity-50"
-              disabled={review.isPending}
-              onClick={() => review.mutate({ appId: app.id, decision: "delete" })}
-            >
-              সত্যিই মুছবেন?
-            </button>
-            <button type="button" className={ghostBtn} onClick={() => setConfirmingDelete(false)}>
-              না
-            </button>
-          </>
-        ) : (
-          <button type="button" className={ghostBtn} onClick={() => setConfirmingDelete(true)}>
-            মুছে ফেলুন
-          </button>
-        )}
-      </div>
-      <ErrorText error={review.error} />
-    </div>
-  );
-}
-
-function ReportCard({ report, token }: { report: Report; token: string }) {
-  const queryClient = useQueryClient();
-  const review = useReview(token);
-  const resolve = useMutation({
-    mutationFn: () => api.resolveReport({ token, reportId: report.id }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["adminPanel"] }),
-  });
-
-  return (
-    <div className="shadow-card rounded-3xl bg-[var(--surface)] p-4">
-      <p className="font-display text-base font-semibold text-[var(--text)]">{report.appName}</p>
-      <p className="mt-1 text-sm text-[var(--text)]">{report.reason}</p>
-      <p className="mt-1 text-xs text-[var(--dim)]">{fmtDate(report.createdAt)}</p>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" className={ghostBtn} disabled={resolve.isPending} onClick={() => resolve.mutate()}>
-          সমাধান হয়েছে
-        </button>
-        <button
-          type="button"
-          className={ghostBtn}
-          disabled={review.isPending}
-          onClick={() => review.mutate({ appId: report.appId, decision: "hide" })}
-        >
-          অ্যাপটি লুকান
-        </button>
-      </div>
-      <ErrorText error={resolve.error ?? review.error} />
-    </div>
-  );
-}
-
-function ChangePasscode({ token }: { token: string }) {
-  const [current, setCurrent] = useState("");
-  const [next, setNext] = useState("");
-  const [msg, setMsg] = useState("");
-  const change = useMutation({
-    mutationFn: () =>
-      api.changeAdminPasscode({ token, currentPasscode: current, newPasscode: next }),
-    onSuccess: () => {
-      setMsg("Passcode বদলানো হয়েছে।");
-      setCurrent("");
-      setNext("");
-    },
-    onError: (e) => setMsg(e instanceof Error ? e.message : "হয়নি"),
-  });
-
-  return (
-    <section className="shadow-card mt-8 rounded-3xl bg-[var(--surface)] p-4">
-      <h2 className="font-display text-lg font-semibold text-[var(--text)]">Passcode বদলান</h2>
-      <form
-        className="mt-3 space-y-3"
-        onSubmit={(e: FormEvent) => {
-          e.preventDefault();
-          setMsg("");
-          if (next.length < 6) return setMsg("নতুন passcode কমপক্ষে ৬ অক্ষরের হতে হবে");
-          change.mutate();
-        }}
-      >
-        <div>
-          <label className={labelCls} htmlFor="cp-current">বর্তমান passcode</label>
-          <input id="cp-current" type="password" className={inputCls} value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" />
-        </div>
-        <div>
-          <label className={labelCls} htmlFor="cp-next">নতুন passcode</label>
-          <input id="cp-next" type="password" className={inputCls} value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" />
-        </div>
-        {msg && <p className="text-sm text-[var(--text)]">{msg}</p>}
-        <button type="submit" className={ghostBtn} disabled={change.isPending}>
-          বদলান
-        </button>
-      </form>
-    </section>
-  );
-}
-
 // ---------------------------------------------------------------- root
 
 export function App() {
@@ -1642,30 +1198,21 @@ export function App() {
   const [devToken, setDevToken] = useState<string | null>(() =>
     typeof localStorage !== "undefined" ? localStorage.getItem(DEV_TOKEN_KEY) : null,
   );
-  const [adminToken, setAdminToken] = useState<string | null>(() =>
-    typeof localStorage !== "undefined" ? localStorage.getItem(ADMIN_TOKEN_KEY) : null,
-  );
 
   const saveDevToken = (t: string | null) => {
     setDevToken(t);
     if (t) localStorage.setItem(DEV_TOKEN_KEY, t);
     else localStorage.removeItem(DEV_TOKEN_KEY);
   };
-  const saveAdminToken = (t: string | null) => {
-    setAdminToken(t);
-    if (t) localStorage.setItem(ADMIN_TOKEN_KEY, t);
-    else localStorage.removeItem(ADMIN_TOKEN_KEY);
-  };
 
   const tab = view.name === "app" || view.name === "rules" ? "store" : view.name;
 
-  const goTab = (name: "store" | "developer" | "admin") => {
+  const goTab = (name: "store" | "developer") => {
     if (name === "store") setView({ name: "store" });
-    else if (name === "developer") setView({ name: "developer" });
-    else setView({ name: "admin" });
+    else setView({ name: "developer" });
   };
 
-  const navBtn = (name: "store" | "developer" | "admin", label: string, icon: ReactNode) => (
+  const navBtn = (name: "store" | "developer", label: string, icon: ReactNode) => (
     <button
       type="button"
       onClick={() => goTab(name)}
@@ -1721,7 +1268,6 @@ export function App() {
             onGoRules={() => setView({ name: "rules" })}
           />
         )}
-        {view.name === "admin" && <AdminArea token={adminToken} setToken={saveAdminToken} />}
       </main>
       <nav
         aria-label="প্রধান মেনু"
@@ -1739,12 +1285,6 @@ export function App() {
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <path d="m8 8-4.5 4L8 16" />
               <path d="m16 8 4.5 4L16 16" />
-            </svg>
-          ))}
-          {navBtn("admin", "অ্যাডমিন", (
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-              <path d="M12 3l7 2.8v5.4c0 4.6-3 7.7-7 9.3-4-1.6-7-4.7-7-9.3V5.8L12 3Z" />
-              <path d="m9.2 11.8 2 2 3.6-3.8" />
             </svg>
           ))}
         </div>
