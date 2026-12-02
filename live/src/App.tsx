@@ -74,22 +74,56 @@ const CATEGORY_ICONS: Record<string, string> = {
   Other: "📦",
 };
 
-// Deterministic gradient per app name, used for the no-icon fallback tile.
+// Pastel tile colours per category (classes live in theme.css, with a
+// matching deep-plum variant for dark mode).
+const CATEGORY_TILE_CLASS: Record<string, string> = {
+  Games: "tile-games",
+  Tools: "tile-tools",
+  Health: "tile-health",
+  Islamic: "tile-islamic",
+  Education: "tile-education",
+  Entertainment: "tile-entertainment",
+  Productivity: "tile-productivity",
+  Social: "tile-social",
+  Other: "tile-other",
+};
+
+function hashName(name: string): number {
+  let h = 0;
+  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
+  return h;
+}
+
+// Deterministic pastel gradient per app name, used for the no-icon
+// fallback tile.
 const ICON_GRADIENTS = [
-  "linear-gradient(135deg,#059669,#14b8a6)",
-  "linear-gradient(135deg,#0ea5e9,#22d3ee)",
-  "linear-gradient(135deg,#8b5cf6,#ec4899)",
-  "linear-gradient(135deg,#f59e0b,#ef4444)",
-  "linear-gradient(135deg,#6366f1,#0ea5e9)",
-  "linear-gradient(135deg,#db2777,#f59e0b)",
-  "linear-gradient(135deg,#16a34a,#84cc16)",
-  "linear-gradient(135deg,#0891b2,#6366f1)",
+  "linear-gradient(135deg,#ff8fab,#c084fc)",
+  "linear-gradient(135deg,#fda65d,#ff6b81)",
+  "linear-gradient(135deg,#4cc2a9,#5aa9e6)",
+  "linear-gradient(135deg,#8b9cf9,#b18cff)",
+  "linear-gradient(135deg,#f78fb3,#f6685e)",
+  "linear-gradient(135deg,#6fce9f,#38b2ac)",
+  "linear-gradient(135deg,#ffb86b,#ff8a7a)",
+  "linear-gradient(135deg,#7dd3fc,#a78bfa)",
 ];
 
 function iconGradient(name: string): string {
-  let h = 0;
-  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
-  return ICON_GRADIENTS[h % ICON_GRADIENTS.length];
+  return ICON_GRADIENTS[hashName(name) % ICON_GRADIENTS.length];
+}
+
+// Large pastel gradients for the featured card, rotated per app name —
+// the "recommended this week" look from the design reference.
+const FEATURED_GRADIENTS = [
+  "linear-gradient(135deg,#ff7eb3,#a06cd5)",
+  "linear-gradient(135deg,#ffa25e,#ff6b81)",
+  "linear-gradient(135deg,#3ec6a7,#57b6e0)",
+  "linear-gradient(135deg,#7aa5ff,#b18cff)",
+  "linear-gradient(135deg,#f6685e,#f78fb3)",
+  "linear-gradient(135deg,#5bbf8a,#7fc8a9)",
+];
+
+function featuredGradient(name: string): string {
+  return FEATURED_GRADIENTS[hashName(name) % FEATURED_GRADIENTS.length];
 }
 
 function SectionTitle({ children }: { children: ReactNode }) {
@@ -106,7 +140,7 @@ function Stars({ value, size = "text-sm" }: { value: number; size?: string }) {
   return (
     <span className={`${size} tracking-tight`} aria-label={`${value.toFixed(1)} রেটিং`}>
       {[1, 2, 3, 4, 5].map((i) => (
-        <span key={i} className={i <= full ? "text-[var(--gold)]" : "text-[var(--border)]"}>
+        <span key={i} className={i <= full ? "text-[var(--gold)]" : "text-[var(--star-empty)]"}>
           ★
         </span>
       ))}
@@ -173,7 +207,7 @@ const inputCls =
   "w-full rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-base text-[var(--text)] shadow-sm outline-none transition focus:border-[var(--accent)]";
 const labelCls = "mb-1 block text-sm font-medium text-[var(--text)]";
 const primaryBtn =
-  "grad-btn inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 py-2 font-display text-base font-semibold text-white shadow-lg shadow-emerald-600/25 transition duration-200 active:scale-[0.97] disabled:opacity-50";
+  "grad-btn inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 py-2 font-display text-base font-semibold text-white shadow-lg shadow-pink-500/30 transition duration-200 active:scale-[0.97] disabled:opacity-50";
 const ghostBtn =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 py-2 font-display text-base font-medium text-[var(--text)] shadow-sm transition duration-200 active:scale-[0.97] disabled:opacity-50";
 
@@ -205,27 +239,27 @@ function StoreHome({
 
   return (
     <div>
-      <div className="grad-hero animate-rise relative mt-4 overflow-hidden rounded-[2rem] px-5 pb-6 pt-6 text-white shadow-xl shadow-emerald-900/25">
-        <div aria-hidden className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-white/10" />
-        <div aria-hidden className="pointer-events-none absolute -bottom-16 -left-8 h-40 w-40 rounded-full bg-teal-300/25 blur-2xl" />
+      <div className="grad-hero animate-rise relative mt-4 overflow-hidden rounded-[2rem] px-5 pb-6 pt-6 text-white shadow-xl shadow-purple-500/20">
+        <div aria-hidden className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-white/15" />
+        <div aria-hidden className="pointer-events-none absolute -bottom-16 -left-8 h-40 w-40 rounded-full bg-white/30 blur-2xl" />
         <div className="relative">
           <h1 className="font-display text-4xl font-bold leading-tight">
             অ্যাপঘর
-            <span className="ml-2 align-middle font-display text-lg font-semibold text-emerald-100">
+            <span className="ml-2 align-middle font-display text-lg font-semibold text-white/90">
               AppGhor
             </span>
           </h1>
           <p className="mt-1 font-display text-lg font-semibold">
             নিজে বানাও, সবার কাছে পৌঁছে দাও।
           </p>
-          <p className="mt-2 text-base text-emerald-50/85">
+          <p className="mt-2 text-base text-white/85">
             AI দিয়ে বা নিজে হাতে বানানো Android অ্যাপ — যাচাই শেষে এখানে প্রকাশিত হয়।
           </p>
           <div className="relative mt-5">
             <label className="sr-only" htmlFor="store-search">
               অ্যাপ খুঁজুন
             </label>
-            <span aria-hidden className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#7a8a80]">
+            <span aria-hidden className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#a09bc0]">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
                 <circle cx="11" cy="11" r="7" />
                 <path d="m20 20-3.8-3.8" />
@@ -233,7 +267,7 @@ function StoreHome({
             </span>
             <input
               id="store-search"
-              className="w-full rounded-full border-0 bg-white/95 py-3 pl-11 pr-5 text-base text-[#122019] shadow-lg outline-none transition placeholder:text-[#7a8a80] focus:bg-white focus:ring-4 focus:ring-white/30"
+              className="w-full rounded-full border-0 bg-white/95 py-3 pl-11 pr-5 text-base text-[#38345f] shadow-lg outline-none transition placeholder:text-[#a09bc0] focus:bg-white focus:ring-4 focus:ring-white/40"
               placeholder="অ্যাপ খুঁজুন… নাম লিখুন"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -241,30 +275,34 @@ function StoreHome({
           </div>
         </div>
       </div>
-      <div className="no-scrollbar -mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label="ক্যাটাগরি">
+      <div className="mt-5 grid grid-cols-5 gap-2" role="group" aria-label="ক্যাটাগরি">
         <button
           type="button"
           onClick={() => setCategory("")}
-          className={`flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 font-display text-sm font-semibold shadow-sm transition duration-200 active:scale-95 ${
-            category === ""
-              ? "grad-btn text-white"
-              : "border border-[var(--border)] bg-[var(--surface)] text-[var(--text)]"
+          aria-pressed={category === ""}
+          className={`tile-all flex flex-col items-center justify-center gap-1 rounded-3xl px-1 py-3 transition duration-200 active:scale-95 ${
+            category === "" ? "shadow-pop ring-2 ring-[var(--accent)]" : "shadow-sm"
           }`}
         >
-          <span aria-hidden>🏠</span> সব
+          <span aria-hidden className="text-2xl leading-none">🏠</span>
+          <span className="w-full truncate px-0.5 text-center font-display text-[11px] font-semibold leading-tight">
+            সব
+          </span>
         </button>
         {(store.data?.categories ?? []).map((c) => (
           <button
             key={c}
             type="button"
             onClick={() => setCategory(category === c ? "" : c)}
-            className={`flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 font-display text-sm font-semibold shadow-sm transition duration-200 active:scale-95 ${
-              category === c
-                ? "grad-btn text-white"
-                : "border border-[var(--border)] bg-[var(--surface)] text-[var(--text)]"
+            aria-pressed={category === c}
+            className={`${CATEGORY_TILE_CLASS[c] ?? "tile-other"} flex flex-col items-center justify-center gap-1 rounded-3xl px-1 py-3 transition duration-200 active:scale-95 ${
+              category === c ? "shadow-pop ring-2 ring-[var(--accent)]" : "shadow-sm"
             }`}
           >
-            <span aria-hidden>{CATEGORY_ICONS[c] ?? "📦"}</span> {c}
+            <span aria-hidden className="text-2xl leading-none">{CATEGORY_ICONS[c] ?? "📦"}</span>
+            <span className="w-full truncate px-0.5 text-center font-display text-[11px] font-semibold leading-tight">
+              {c}
+            </span>
           </button>
         ))}
       </div>
@@ -327,10 +365,12 @@ function StoreHome({
         <button
           type="button"
           onClick={() => onOpenApp(featured.id)}
-          className="grad-hero animate-rise relative mt-6 block w-full overflow-hidden rounded-[2rem] p-5 text-left text-white shadow-xl shadow-emerald-900/25 transition duration-200 active:scale-[0.99]"
+          style={{ backgroundImage: featuredGradient(featured.name) }}
+          className="shadow-pop animate-rise relative mt-6 block w-full overflow-hidden rounded-[2rem] p-5 text-left text-white transition duration-200 active:scale-[0.99]"
         >
-          <span aria-hidden className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-white/10" />
-          <span className="relative inline-block rounded-full bg-[var(--gold)] px-3 py-0.5 font-display text-xs font-bold text-[#17251e] shadow">
+          <span aria-hidden className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-white/15" />
+          <span aria-hidden className="pointer-events-none absolute -bottom-14 -left-6 h-32 w-32 rounded-full bg-white/20 blur-2xl" />
+          <span className="relative inline-block rounded-full bg-white/90 px-3 py-0.5 font-display text-xs font-bold text-[#8a4a86] shadow">
             ★ Featured
           </span>
           <span className="relative mt-3 flex items-center gap-4">
@@ -339,12 +379,12 @@ function StoreHome({
               <span className="block font-display text-2xl font-bold">
                 {featured.name}
               </span>
-              <span className="block text-sm text-emerald-50/85">
+              <span className="block text-sm text-white/85">
                 {featured.category} • {fmtSize(featured.sizeBytes)} • {fmtNum(featured.downloads)} ডাউনলোড
               </span>
             </span>
           </span>
-          <span className="relative mt-3 line-clamp-2 block text-sm text-emerald-50/90">
+          <span className="relative mt-3 line-clamp-2 block text-sm text-white/90">
             {featured.description}
           </span>
         </button>
@@ -520,7 +560,7 @@ function AppDetail({ appId, onBack }: { appId: number; onBack: () => void }) {
       {app && (
         <>
           <div className="shadow-card relative mt-4 overflow-hidden rounded-[2rem] bg-[var(--surface)] p-4">
-            <div aria-hidden className="grad-bar absolute inset-x-0 top-0 h-1.5" />
+            <div aria-hidden className="grad-bar absolute inset-x-0 top-0 h-2.5" />
             <div className="flex items-start gap-4">
             <AppIcon app={app} sizeClass="h-20 w-20" textClass="text-4xl" />
             <div className="min-w-0">
@@ -651,7 +691,7 @@ function AppDetail({ appId, onBack }: { appId: number; onBack: () => void }) {
                   }}
                   className="px-1 text-3xl leading-none"
                 >
-                  <span className={s <= myStars ? "text-[var(--gold)]" : "text-[var(--border)]"}>★</span>
+                  <span className={s <= myStars ? "text-[var(--gold)]" : "text-[var(--star-empty)]"}>★</span>
                 </button>
               ))}
             </div>
@@ -1222,7 +1262,7 @@ export function App() {
       <span
         className={`flex items-center gap-1.5 rounded-full px-4 py-1.5 font-display text-sm font-semibold transition duration-200 ${
           tab === name
-            ? "grad-btn text-white shadow-md shadow-emerald-600/25"
+            ? "grad-btn text-white shadow-md shadow-pink-500/30"
             : "text-[var(--dim)]"
         }`}
       >
