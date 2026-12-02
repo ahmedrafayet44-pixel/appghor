@@ -1,0 +1,8 @@
+{
+  "entry": "client/dist/index.html",
+  "managedCronJobs": [],
+  "name": "অ্যাপঘর (AppGhor)",
+  "platformVersion": 31,
+  "runtime": "typescript",
+  "slug": "app-store"
+}
