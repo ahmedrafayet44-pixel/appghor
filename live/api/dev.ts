@@ -1,6 +1,7 @@
 // POST /api/dev — developer accounts and app submissions.
 // Mirrors the space version's developer actions: registerDeveloper,
-// loginDeveloper, logout, getMyApps, submitApp, submitNewVersion.
+// loginDeveloper, requestPasswordReset, logout, getMyApps, submitApp,
+// submitNewVersion.
 //
 // Upload flow (replaces base64-in-action-args, which Vercel's request body
 // limit cannot carry for a 25 MB APK):
@@ -171,6 +172,39 @@ const actions: ActionMap = {
       token,
       developer: { id: dev.id, name: dev.name, email: dev.email },
     };
+  },
+
+  async requestPasswordReset(rawArgs) {
+    const args = parse(
+      z.object({ email: z.string().trim().email().max(120) }),
+      rawArgs,
+    );
+    const email = args.email.toLowerCase();
+    const { data } = await sb()
+      .from("developers")
+      .select("id")
+      .eq("email", email)
+      .limit(1);
+    const dev = ((data ?? [])[0] as { id: number } | undefined) ?? null;
+    if (!dev) {
+      throw new ApiError("এই ইমেইলে কোনো Developer অ্যাকাউন্ট পাওয়া যায়নি");
+    }
+    // One open request per developer is enough — a second tap must not
+    // pile up duplicates in the admin panel.
+    const { data: open } = await sb()
+      .from("password_reset_requests")
+      .select("id")
+      .eq("developer_id", dev.id)
+      .eq("status", "open")
+      .limit(1);
+    if ((open ?? []).length > 0) return { ok: true as const };
+    const { error } = await sb().from("password_reset_requests").insert({
+      developer_id: dev.id,
+      email,
+      status: "open",
+    });
+    if (error) throw new ApiError("অনুরোধ পাঠানো যায়নি — আবার চেষ্টা করুন", 500);
+    return { ok: true as const };
   },
 
   async logout(rawArgs) {

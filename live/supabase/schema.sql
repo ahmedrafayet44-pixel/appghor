@@ -96,6 +96,19 @@ create table if not exists public.reports (
 create index if not exists reports_open_idx
   on public.reports (status, created_at desc);
 
+-- ---------- password_reset_requests: Developer পাসওয়ার্ড ভুলে গেলে অনুরোধ ----------
+-- কোনো ইমেইল সার্ভিস নেই, তাই Developer অনুরোধ পাঠান; Admin প্যানেলে দেখে
+-- নিজে নতুন পাসওয়ার্ড বসিয়ে দেন এবং Developer-কে জানিয়ে দেন।
+create table if not exists public.password_reset_requests (
+  id           bigint generated always as identity primary key,
+  developer_id bigint not null references public.developers (id) on delete cascade,
+  email        text not null,
+  status       text not null default 'open',
+  created_at   timestamptz not null default now()
+);
+create index if not exists password_reset_requests_open_idx
+  on public.password_reset_requests (status, created_at desc);
+
 -- =====================================================================
 -- নিরাপত্তা: RLS চালু, কোনো policy নেই = বাইরে থেকে সরাসরি প্রবেশ বন্ধ।
 -- service role key RLS পাশ কাটিয়ে যায়, তাই Vercel API সব কাজ করতে পারে।
@@ -107,6 +120,7 @@ alter table public.apps        enable row level security;
 alter table public.screenshots enable row level security;
 alter table public.ratings     enable row level security;
 alter table public.reports     enable row level security;
+alter table public.password_reset_requests enable row level security;
 
 revoke all on all tables in schema public from anon, authenticated;
 grant select, insert, update, delete on all tables in schema public to service_role;

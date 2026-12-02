@@ -46,6 +46,7 @@ export interface AdminApp extends AppCard {
   status: string;
   rejectReason: string | null;
   createdAt: string;
+  screenshots: string[];
 }
 
 export interface ReportItem {
@@ -54,6 +55,25 @@ export interface ReportItem {
   appName: string;
   reason: string;
   createdAt: string;
+}
+
+export interface ResetRequestItem {
+  id: number;
+  developerId: number;
+  developerName: string;
+  email: string;
+  createdAt: string;
+}
+
+export interface ScanResult {
+  sha256: string;
+  sizeBytes: number;
+  entryCount: number;
+  dexCount: number;
+  nativeLibs: string[];
+  permissions: string[];
+  parseNote: string | null;
+  vtUrl: string;
 }
 
 export interface DeveloperInfo {
@@ -149,6 +169,9 @@ export const api = {
   loginDeveloper: (args: { email: string; password: string }) =>
     call<{ token: string; developer: DeveloperInfo }>("dev", "loginDeveloper", args),
 
+  requestPasswordReset: (args: { email: string }) =>
+    call<{ ok: true }>("dev", "requestPasswordReset", args),
+
   logout: (args: { token: string }) => call<{ ok: true }>("dev", "logout", args),
 
   getMyApps: (args: { token: string }) =>
@@ -215,6 +238,7 @@ export const api = {
       pending: AdminApp[];
       allApps: AdminApp[];
       reports: ReportItem[];
+      resetRequests: ResetRequestItem[];
       counts: {
         developers: number;
         approved: number;
@@ -238,4 +262,13 @@ export const api = {
     currentPasscode: string;
     newPasscode: string;
   }) => call<{ ok: true }>("admin", "changeAdminPasscode", args),
+
+  resetDeveloperPassword: (args: {
+    token: string;
+    requestId: number;
+    newPassword: string;
+  }) => call<{ ok: true }>("admin", "resetDeveloperPassword", args),
+
+  scanApp: (args: { token: string; appId: number }) =>
+    call<ScanResult>("admin", "scanApp", args),
 };

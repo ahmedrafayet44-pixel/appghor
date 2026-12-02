@@ -1,8 +1,10 @@
 // App Store — public storefront and developer area.
 //
-// One screen, two areas switched by the bottom bar:
+// One screen, two areas:
 //   স্টোর (store)     — anyone browses, searches, downloads, rates, reports
-//   ডেভেলপার (dev)    — register/login, upload apps, track status, new versions
+//   ডেভেলপার (dev)    — register/login, upload apps, track status, new
+//                       versions; reached from the "Are you a developer?"
+//                       link in the header / intro card, not the tab bar
 //
 // The owner-only admin panel lives in a separate app; the passcode-protected
 // admin API stays on the server, unreachable from this public UI.
@@ -274,6 +276,21 @@ function StoreHome({
             />
           </div>
         </div>
+      </div>
+      <div className="shadow-card animate-rise mt-5 rounded-[2rem] bg-[var(--surface)] p-5">
+        <h2 className="font-display text-xl font-bold text-[var(--text)]">
+          এটা সেই অ্যাপঘর
+        </h2>
+        <p className="mt-1.5 text-base text-[var(--dim)]">
+          নিজে বানাও, সবার কাছে পৌঁছে দাও। AI দিয়ে বা নিজে হাতে বানানো Android অ্যাপ — যাচাই শেষে এখানে প্রকাশিত হয়।
+        </p>
+        <button type="button" className={`${primaryBtn} mt-4`} onClick={onGoDeveloper}>
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="m8 8-4.5 4L8 16" />
+            <path d="m16 8 4.5 4L16 16" />
+          </svg>
+          Are you a developer?
+        </button>
       </div>
       <div className="mt-5 grid grid-cols-5 gap-2" role="group" aria-label="ক্যাটাগরি">
         <button
@@ -786,6 +803,67 @@ function RulesPage({ onBack }: { onBack: () => void }) {
 
 const MAX_APK_MB = 25;
 
+function ForgotPassword() {
+  const [open, setOpen] = useState(false);
+  const [email, setEmail] = useState("");
+  const [sent, setSent] = useState(false);
+
+  const request = useMutation({
+    mutationFn: () => api.requestPasswordReset({ email }),
+    onSuccess: () => setSent(true),
+  });
+
+  if (!open) {
+    return (
+      <p className="mt-3 text-center">
+        <button
+          type="button"
+          className="text-sm font-medium text-[var(--accent)] underline"
+          onClick={() => setOpen(true)}
+        >
+          পাসওয়ার্ড ভুলে গেছি?
+        </button>
+      </p>
+    );
+  }
+
+  if (sent) {
+    return (
+      <p className="mt-3 rounded-xl bg-[var(--surface-alt)] px-3 py-2 text-sm text-[var(--text)]">
+        অনুরোধ পাঠানো হয়েছে — Admin যাচাই করে নতুন পাসওয়ার্ড দিলে সেটা দিয়ে লগইন করুন। Admin-এর দেওয়া পাসওয়ার্ড পেতে Admin-এর সাথে যোগাযোগ করুন।
+      </p>
+    );
+  }
+
+  return (
+    <form
+      className="mt-3 space-y-2"
+      onSubmit={(e: FormEvent) => {
+        e.preventDefault();
+        request.mutate();
+      }}
+    >
+      <div>
+        <label className={labelCls} htmlFor="forgot-email">
+          আপনার অ্যাকাউন্টের ইমেইল
+        </label>
+        <input
+          id="forgot-email"
+          className={inputCls}
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          autoComplete="email"
+          inputMode="email"
+        />
+      </div>
+      <ErrorText error={request.error} />
+      <button type="submit" className={`${ghostBtn} w-full`} disabled={request.isPending}>
+        {request.isPending ? "পাঠানো হচ্ছে…" : "রিসেট অনুরোধ পাঠান"}
+      </button>
+    </form>
+  );
+}
+
 function DeveloperArea({
   token,
   setToken,
@@ -1000,6 +1078,7 @@ function DeveloperArea({
           {mode === "register" ? "অ্যাকাউন্ট খুলুন" : "লগইন করুন"}
         </button>
       </form>
+      {mode === "login" && <ForgotPassword />}
       </div>
     </div>
   );
@@ -1287,6 +1366,18 @@ export function App() {
             অ্যাপঘর
             <span className="ml-1.5 text-sm font-semibold text-[var(--dim)]">AppGhor</span>
           </span>
+          <button
+            type="button"
+            onClick={() => setView({ name: "developer" })}
+            aria-current={view.name === "developer" ? "page" : undefined}
+            className="ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 font-display text-xs font-semibold text-[var(--text)] shadow-sm transition duration-200 active:scale-95"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="m8 8-4.5 4L8 16" />
+              <path d="m16 8 4.5 4L16 16" />
+            </svg>
+            Are you a developer?
+          </button>
         </div>
       </header>
       <main className="mx-auto w-full max-w-2xl px-4 pb-24">
@@ -1319,12 +1410,6 @@ export function App() {
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <path d="M6 8h12l-1.2 12.2a1 1 0 0 1-1 .8H8.2a1 1 0 0 1-1-.8L6 8Z" />
               <path d="M9 10V6a3 3 0 0 1 6 0v4" />
-            </svg>
-          ))}
-          {navBtn("developer", "ডেভেলপার", (
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-              <path d="m8 8-4.5 4L8 16" />
-              <path d="m16 8 4.5 4L16 16" />
             </svg>
           ))}
         </div>
